@@ -1,0 +1,1497 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Studio Jaringan Mini</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #0a0f1c;
+    --panel: #111a2e;
+    --panel2: #16223a;
+    --panel3: #1c2b47;
+    --line: #253355;
+    --line-soft: #1c2843;
+    --text: #e8edf9;
+    --text-dim: #96a3c4;
+    --text-faint: #5d6a8c;
+    --signal: #2dd4bf;
+    --signal-dim: #0f3d38;
+    --amber: #f5a623;
+    --amber-dim: #4a3418;
+    --rose: #fb7185;
+    --rose-dim: #4a1f28;
+    --violet: #a78bfa;
+    --font-display: 'Space Grotesk', sans-serif;
+    --font-body: 'Inter', sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;margin:0;}
+  body{
+    background:var(--bg); color:var(--text); font-family:var(--font-body);
+    display:flex; flex-direction:column; overflow:hidden; -webkit-font-smoothing:antialiased;
+  }
+  button{font-family:inherit;}
+  ::selection{background:rgba(45,212,191,.3);}
+
+  /* ---------- top bar ---------- */
+  .topbar{
+    display:flex; align-items:center; gap:14px; padding:10px 16px;
+    background:var(--panel); border-bottom:1px solid var(--line-soft); flex-shrink:0; flex-wrap:wrap;
+  }
+  .brand{display:flex; align-items:center; gap:8px; margin-right:6px;}
+  .brand .dot{width:9px;height:9px;border-radius:50%;background:var(--signal); box-shadow:0 0 0 3px rgba(45,212,191,.18); animation:pulse 2.2s infinite;}
+  @keyframes pulse{0%,100%{opacity:1;}50%{opacity:.35;}}
+  .brand-title{font-family:var(--font-display); font-weight:700; font-size:16px; white-space:nowrap;}
+  .brand-sub{font-family:var(--font-mono); font-size:10px; color:var(--text-faint); white-space:nowrap;}
+
+  .tbtn{
+    display:flex; align-items:center; gap:6px; font-size:12.5px; font-weight:600; color:var(--text-dim);
+    background:var(--panel2); border:1px solid var(--line); border-radius:8px; padding:7px 12px; cursor:pointer;
+    transition:all .15s ease; white-space:nowrap;
+  }
+  .tbtn:hover{border-color:var(--signal); color:var(--text);}
+  .tbtn.active{background:var(--signal-dim); border-color:var(--signal); color:var(--signal);}
+  .tbtn.danger:hover{border-color:var(--rose); color:var(--rose);}
+  .tbtn svg{width:14px;height:14px; flex-shrink:0;}
+  .tbar-sep{width:1px; align-self:stretch; background:var(--line-soft); margin:0 2px;}
+  .tbar-spacer{flex:1;}
+  input[type=file]{display:none;}
+
+  /* ---------- main layout ---------- */
+  .main{flex:1; display:flex; min-height:0;}
+
+  /* palette rail */
+  .palette{
+    width:92px; flex-shrink:0; background:var(--panel); border-right:1px solid var(--line-soft);
+    display:flex; flex-direction:column; align-items:center; gap:8px; padding:14px 8px; overflow-y:auto;
+  }
+  .palette-label{font-family:var(--font-mono); font-size:9px; color:var(--text-faint); letter-spacing:.06em; margin-bottom:2px;}
+  .pal-item{
+    width:100%; display:flex; flex-direction:column; align-items:center; gap:4px; padding:9px 4px;
+    background:var(--panel2); border:1px solid var(--line); border-radius:10px; cursor:grab; user-select:none;
+    transition:all .15s ease;
+  }
+  .pal-item:hover{border-color:var(--signal);}
+  .pal-item.armed{border-color:var(--signal); background:var(--signal-dim); box-shadow:0 0 0 2px rgba(45,212,191,.25);}
+  .pal-item svg{width:26px;height:26px;}
+  .pal-item span{font-size:9.5px; color:var(--text-dim); font-family:var(--font-mono);}
+
+  /* canvas area */
+  .canvas-wrap{flex:1; position:relative; overflow:hidden; background:
+      radial-gradient(1200px 700px at 20% 0%, #0d1830 0%, transparent 55%), var(--bg);}
+  svg#canvas{width:100%; height:100%; display:block; cursor:default;}
+  svg#canvas.placing{cursor:copy;}
+  svg#canvas.cabling{cursor:crosshair;}
+  .grid-dot{fill:#1a2544;}
+  .device-g{cursor:grab;}
+  .device-g:active{cursor:grabbing;}
+  .device-body{transition:filter .15s ease;}
+  .device-g.selected .device-body{filter:drop-shadow(0 0 6px rgba(45,212,191,.7));}
+  .device-label{font-family:var(--font-display); font-weight:700; font-size:12px; fill:var(--text); pointer-events:none;}
+  .device-sub{font-family:var(--font-mono); font-size:9px; fill:var(--text-faint); pointer-events:none;}
+  .cable-line{stroke-width:2.5; cursor:pointer;}
+  .cable-line.up{stroke:var(--signal);}
+  .cable-line.down{stroke:var(--text-faint); stroke-dasharray:5,4;}
+  .cable-line.selected{stroke:var(--rose); stroke-width:3.5;}
+  .port-tag{font-family:var(--font-mono); font-size:8px; fill:var(--text-faint); pointer-events:none;}
+  .cable-hit{stroke:transparent; stroke-width:14; cursor:pointer;}
+
+  .canvas-hint{
+    position:absolute; top:14px; left:50%; transform:translateX(-50%);
+    background:rgba(17,26,46,.92); border:1px solid var(--line); border-radius:20px; padding:8px 16px;
+    font-size:12.5px; color:var(--text-dim); display:none; align-items:center; gap:8px; z-index:5; backdrop-filter:blur(4px);
+  }
+  .canvas-hint.show{display:flex;}
+  .canvas-hint b{color:var(--signal);}
+
+  .empty-hint{
+    position:absolute; inset:0; display:flex; align-items:center; justify-content:center; flex-direction:column; gap:10px;
+    pointer-events:none; color:var(--text-faint); text-align:center; padding:20px;
+  }
+  .empty-hint.hidden{display:none;}
+  .empty-hint h3{font-family:var(--font-display); font-size:18px; color:var(--text-dim); margin:0; font-weight:700;}
+  .empty-hint p{font-size:13px; max-width:360px; margin:0;}
+
+  /* side config panel */
+  .sidepanel{
+    width:420px; flex-shrink:0; background:var(--panel); border-left:1px solid var(--line-soft);
+    display:flex; flex-direction:column; transform:translateX(100%); transition:transform .2s ease; position:relative; min-height:0;
+  }
+  .sidepanel.open{transform:translateX(0);}
+  .sp-head{padding:14px 16px; border-bottom:1px solid var(--line-soft); display:flex; align-items:center; gap:10px; flex-shrink:0;}
+  .sp-icon{width:34px;height:34px; border-radius:9px; background:var(--panel2); border:1px solid var(--line); display:flex; align-items:center; justify-content:center; flex-shrink:0;}
+  .sp-icon svg{width:20px;height:20px;}
+  .sp-title-wrap{flex:1; min-width:0;}
+  .sp-name-input{
+    font-family:var(--font-display); font-weight:700; font-size:15px; color:var(--text); background:transparent;
+    border:none; border-bottom:1px dashed transparent; width:100%; padding:2px 0;
+  }
+  .sp-name-input:hover, .sp-name-input:focus{border-bottom-color:var(--line); outline:none;}
+  .sp-type{font-family:var(--font-mono); font-size:10px; color:var(--text-faint); text-transform:uppercase;}
+  .sp-close{background:none; border:none; color:var(--text-faint); cursor:pointer; font-size:18px; padding:4px 8px; line-height:1;}
+  .sp-close:hover{color:var(--text);}
+  .sp-body{flex:1; min-height:0; overflow-y:auto; padding:16px; display:flex; flex-direction:column; gap:14px;}
+  .sp-delete-row{padding:12px 16px; border-top:1px solid var(--line-soft); flex-shrink:0;}
+
+  .field-label{font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:var(--text-faint); font-family:var(--font-mono); display:block; margin-bottom:5px;}
+  input[type=text].field, select.field{
+    width:100%; font-family:var(--font-mono); font-size:13px; background:var(--panel3); color:var(--text);
+    border:1px solid var(--line); border-radius:7px; padding:8px 10px;
+  }
+  .field-row{display:grid; grid-template-columns:1fr 1fr; gap:10px;}
+  .btn{
+    font-family:var(--font-body); font-weight:600; font-size:12.5px; cursor:pointer; border-radius:7px;
+    border:1px solid var(--line); background:var(--panel2); color:var(--text); padding:8px 12px; transition:all .15s ease;
+  }
+  .btn:hover{border-color:var(--signal); color:var(--signal);}
+  .btn.primary{background:var(--signal); border-color:var(--signal); color:#05201c;}
+  .btn.primary:hover{filter:brightness(1.08); color:#05201c;}
+  .btn.full{width:100%;}
+
+  .port-list{display:flex; flex-direction:column; gap:6px;}
+  .port-row{
+    display:flex; align-items:center; gap:8px; background:var(--panel2); border:1px solid var(--line-soft);
+    border-radius:7px; padding:7px 10px; font-family:var(--font-mono); font-size:11px;
+  }
+  .port-dot{width:8px;height:8px;border-radius:50%; flex-shrink:0;}
+  .port-dot.up{background:var(--signal);}
+  .port-dot.down{background:var(--text-faint);}
+  .port-name{flex-shrink:0; color:var(--text-dim); width:74px;}
+  .port-detail{color:var(--text-faint); flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+
+  /* terminal */
+  .terminal{
+    background:#070b14; border:1px solid var(--line-soft); border-radius:9px; overflow:hidden;
+    display:flex; flex-direction:column; flex:1; min-height:220px;
+  }
+  .term-output{flex:1; overflow-y:auto; overflow-x:auto; padding:10px 12px; font-family:var(--font-mono); font-size:11.5px; line-height:1.6; color:#c8d3ec;}
+  .term-line{white-space:pre-wrap; word-break:break-word;}
+  .term-line.tbl{white-space:pre; word-break:normal;}
+  .term-line.cmd{color:var(--signal);}
+  .term-line.err{color:var(--rose);}
+  .term-input-row{display:flex; align-items:center; gap:6px; padding:8px 12px; border-top:1px solid var(--line-soft); background:#0a0f1c;}
+  .term-prompt{font-family:var(--font-mono); font-size:12px; color:var(--signal); white-space:nowrap;}
+  .term-input{
+    flex:1; background:transparent; border:none; outline:none; color:var(--text); font-family:var(--font-mono); font-size:12px;
+  }
+
+  .hint-box{
+    font-size:12px; color:var(--text-dim); background:var(--panel2); border:1px dashed var(--line);
+    border-radius:9px; padding:10px 12px; line-height:1.55;
+  }
+  .hint-box b{color:var(--text);}
+  .cmd-ref{font-family:var(--font-mono); font-size:10.5px; color:var(--text-faint); line-height:1.7;}
+  .cmd-ref b{color:var(--signal); font-weight:700;}
+
+  /* help / scenario drawer */
+  .help-fab{
+    position:absolute; bottom:18px; left:18px; z-index:6; width:44px; height:44px; border-radius:50%;
+    background:var(--signal); color:#05201c; border:none; font-family:var(--font-display); font-weight:700; font-size:16px;
+    cursor:pointer; box-shadow:0 4px 14px rgba(45,212,191,.35);
+  }
+  .drawer{
+    position:absolute; bottom:0; left:0; width:100%; max-height:64%; background:var(--panel);
+    border-top:1px solid var(--line-soft); border-radius:16px 16px 0 0; transform:translateY(100%);
+    transition:transform .25s ease; z-index:7; display:flex; flex-direction:column; box-shadow:0 -8px 30px rgba(0,0,0,.4);
+  }
+  .drawer.open{transform:translateY(0);}
+  .drawer-head{display:flex; align-items:center; justify-content:space-between; padding:14px 18px; border-bottom:1px solid var(--line-soft);}
+  .drawer-head h3{font-family:var(--font-display); font-size:16px; margin:0;}
+  .drawer-body{overflow-y:auto; padding:16px 18px 24px;}
+  .drawer-tabs{display:flex; gap:6px; margin-bottom:14px;}
+  .drawer-tab{font-size:12px; font-weight:600; padding:7px 12px; border-radius:8px; border:1px solid var(--line); background:var(--panel2); color:var(--text-dim); cursor:pointer;}
+  .drawer-tab.active{border-color:var(--signal); color:var(--signal); background:var(--signal-dim);}
+  .drawer-pane{display:none;}
+  .drawer-pane.active{display:block;}
+  .scenario-card{background:var(--panel2); border:1px solid var(--line-soft); border-radius:10px; padding:14px 16px; margin-bottom:10px;}
+  .scenario-card h4{font-family:var(--font-display); font-size:14px; margin:0 0 6px;}
+  .scenario-card p{font-size:12.5px; color:var(--text-dim); margin:0 0 8px; line-height:1.5;}
+  .scenario-card ol{margin:0; padding-left:18px; font-size:12px; color:var(--text-dim); line-height:1.7;}
+  .cmd-table{width:100%; border-collapse:collapse; font-size:11.5px; margin-bottom:16px;}
+  .cmd-table th{font-family:var(--font-mono); font-size:10px; color:var(--text-faint); text-align:left; padding:5px 8px; border-bottom:1px solid var(--line-soft);}
+  .cmd-table td{padding:5px 8px; border-bottom:1px solid var(--line-soft); color:var(--text-dim);}
+  .cmd-table code{color:var(--signal); font-family:var(--font-mono);}
+
+  .toast-wrap{position:absolute; top:60px; left:50%; transform:translateX(-50%); z-index:8; display:flex; flex-direction:column; gap:6px; align-items:center;}
+  .toast{
+    background:var(--panel2); border:1px solid var(--line); border-radius:8px; padding:8px 14px; font-size:12.5px;
+    color:var(--text); box-shadow:0 4px 12px rgba(0,0,0,.3); animation:toastIn .2s ease;
+  }
+  .toast.err{border-color:var(--rose); color:var(--rose);}
+  @keyframes toastIn{from{opacity:0; transform:translateY(-6px);}to{opacity:1;transform:translateY(0);}}
+
+  .packet-dot{filter:drop-shadow(0 0 6px var(--signal)); transition:cx .5s ease, cy .5s ease;}
+  .packet-envelope{transition: transform .55s ease; filter:drop-shadow(0 0 5px rgba(45,212,191,.6));}
+
+  /* ---------- surat (simple PDU) drag & message list ---------- */
+  svg#canvas.envelope-mode{cursor:cell;}
+  .envelope-drag-line{stroke:var(--amber); stroke-width:2; stroke-dasharray:6,5; pointer-events:none;}
+  .envelope-drag-icon{pointer-events:none;}
+
+  .msg-panel{
+    position:absolute; bottom:18px; right:18px; width:min(320px, 88vw); max-height:360px; z-index:6;
+    background:var(--panel); border:1px solid var(--line); border-radius:12px; box-shadow:0 8px 26px rgba(0,0,0,.4);
+    display:flex; flex-direction:column; overflow:hidden;
+  }
+  .msg-head{display:flex; align-items:center; justify-content:space-between; padding:10px 12px; border-bottom:1px solid var(--line-soft); flex-shrink:0;}
+  .msg-title{font-family:var(--font-display); font-weight:700; font-size:13px;}
+  .msg-collapse{background:none; border:none; color:var(--text-faint); cursor:pointer; font-size:13px; padding:4px 6px;}
+  .msg-collapse:hover{color:var(--text);}
+  .msg-panel.collapsed .msg-body, .msg-panel.collapsed .msg-foot{display:none;}
+  .msg-panel.collapsed .msg-collapse{transform:rotate(-90deg);}
+  .msg-body{overflow-y:auto; padding:6px 8px; display:flex; flex-direction:column; gap:5px; max-height:220px;}
+  .msg-row{
+    display:flex; align-items:center; gap:8px; background:var(--panel2); border:1px solid var(--line-soft);
+    border-radius:7px; padding:7px 9px; font-size:11.5px;
+  }
+  .msg-num{font-family:var(--font-mono); color:var(--text-faint); width:14px; flex-shrink:0;}
+  .msg-route{flex:1; color:var(--text-dim); font-family:var(--font-mono); font-size:11px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .msg-status{font-family:var(--font-mono); font-size:10px; padding:2px 7px; border-radius:10px; flex-shrink:0;}
+  .msg-status.pending{background:var(--panel3); color:var(--text-faint);}
+  .msg-status.sending{background:var(--amber-dim); color:var(--amber);}
+  .msg-status.success{background:var(--signal-dim); color:var(--signal);}
+  .msg-status.fail{background:var(--rose-dim); color:var(--rose);}
+  .msg-del{background:none; border:none; color:var(--text-faint); cursor:pointer; font-size:14px; padding:0 2px; flex-shrink:0;}
+  .msg-del:hover{color:var(--rose);}
+  .msg-foot{display:flex; gap:8px; padding:10px 12px; border-top:1px solid var(--line-soft); flex-shrink:0;}
+  .msg-empty{padding:16px; text-align:center; color:var(--text-faint); font-size:12px;}
+
+  @media(max-width:820px){
+    .palette{width:72px;}
+    .pal-item span{display:none;}
+    .sidepanel{position:absolute; right:0; top:0; bottom:0; z-index:9; box-shadow:-8px 0 24px rgba(0,0,0,.4); width:min(420px, 92vw);}
+  }
+  @media(max-width:480px){
+    .topbar{gap:8px; padding:8px 10px;}
+    .brand-sub{display:none;}
+    .tbtn{padding:7px 9px; font-size:11.5px;}
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">
+    <span class="dot"></span>
+    <div>
+      <div class="brand-title">Studio Jaringan Mini</div>
+      <div class="brand-sub">rancang &middot; kabel &middot; konfigurasi &middot; uji ping</div>
+    </div>
+  </div>
+  <div class="tbar-sep"></div>
+  <button class="tbtn" id="toolCable" title="Mode kabel">🔌 Kabel</button>
+  <button class="tbtn" id="toolEnvelope" title="Kirim pesan: seret dari PC pengirim ke PC penerima">✉️ Surat</button>
+  <button class="tbtn" id="toolDelete" title="Hapus perangkat/kabel terpilih">🗑 Hapus</button>
+  <div class="tbar-sep"></div>
+  <button class="tbtn" id="btnSave">💾 Simpan (.json)</button>
+  <button class="tbtn" id="btnLoad">📂 Buka</button>
+  <input type="file" id="fileLoad" accept="application/json">
+  <button class="tbtn danger" id="btnReset">↺ Reset Kanvas</button>
+  <div class="tbar-spacer"></div>
+  <button class="tbtn" id="btnHelp">❔ Panduan &amp; Skenario</button>
+</div>
+
+<div class="main">
+  <div class="palette">
+    <div class="palette-label">PERANGKAT</div>
+    <div class="pal-item" data-type="pc" draggable="true">
+      <svg viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="18" height="12" rx="1.5" stroke="#2dd4bf" stroke-width="1.6"/><path d="M9 20h6M12 16v4" stroke="#2dd4bf" stroke-width="1.6" stroke-linecap="round"/></svg>
+      <span>PC</span>
+    </div>
+    <div class="pal-item" data-type="switch" draggable="true">
+      <svg viewBox="0 0 24 24" fill="none"><rect x="2.5" y="7" width="19" height="10" rx="2" stroke="#2dd4bf" stroke-width="1.6"/><path d="M6 11h.01M9.5 11h.01M13 11h.01M16.5 11h.01M6 14h.01M9.5 14h.01M13 14h.01M16.5 14h.01" stroke="#2dd4bf" stroke-width="1.8" stroke-linecap="round"/></svg>
+      <span>Switch</span>
+    </div>
+    <div class="pal-item" data-type="router" draggable="true">
+      <svg viewBox="0 0 24 24" fill="none"><rect x="2.5" y="8" width="19" height="9" rx="4.5" stroke="#f5a623" stroke-width="1.6"/><path d="M7 8V6.5a2 2 0 012-2h6a2 2 0 012 2V8" stroke="#f5a623" stroke-width="1.6"/><circle cx="8" cy="12.5" r="1" fill="#f5a623"/><circle cx="12" cy="12.5" r="1" fill="#f5a623"/><circle cx="16" cy="12.5" r="1" fill="#f5a623"/></svg>
+      <span>Router</span>
+    </div>
+    <div class="pal-item" data-type="hub" draggable="true">
+      <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.5" stroke="#a78bfa" stroke-width="1.6"/><circle cx="12" cy="12" r="2" fill="#a78bfa"/><path d="M12 5.5v3M12 15.5v3M5.5 12h3M15.5 12h3" stroke="#a78bfa" stroke-width="1.6" stroke-linecap="round"/></svg>
+      <span>Hub</span>
+    </div>
+  </div>
+
+  <div class="canvas-wrap" id="canvasWrap">
+    <svg id="canvas" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet"></svg>
+    <div class="canvas-hint" id="canvasHint"></div>
+    <div class="empty-hint" id="emptyHint">
+      <svg width="46" height="46" viewBox="0 0 24 24" fill="none" style="opacity:.5;"><circle cx="12" cy="12" r="9" stroke="#5d6a8c" stroke-width="1.4"/><path d="M12 8v4l3 2" stroke="#5d6a8c" stroke-width="1.4" stroke-linecap="round"/></svg>
+      <h3>Kanvas masih kosong</h3>
+      <p>Seret perangkat dari panel kiri ke sini, atau klik salah satu ikon lalu klik di kanvas untuk menempatkannya. Tekan tombol <b style="color:var(--text-dim);">❔ Panduan &amp; Skenario</b> untuk contoh latihan.</p>
+    </div>
+    <div class="toast-wrap" id="toastWrap"></div>
+    <button class="help-fab" id="helpFab">?</button>
+
+    <div class="msg-panel" id="msgPanel" style="display:none;">
+      <div class="msg-head">
+        <span class="msg-title">✉️ Daftar Pesan (<span id="msgCount">0</span>)</span>
+        <button class="msg-collapse" id="msgCollapseBtn" title="Ciutkan/luaskan">▾</button>
+      </div>
+      <div class="msg-body" id="msgBody"></div>
+      <div class="msg-foot">
+        <button class="btn primary full" id="msgStartBtn">▶ Mulai Kirim Semua</button>
+        <button class="btn" id="msgClearBtn">Hapus Semua</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="sidepanel" id="sidePanel">
+    <div class="sp-head">
+      <div class="sp-icon" id="spIcon"></div>
+      <div class="sp-title-wrap">
+        <input type="text" class="sp-name-input" id="spNameInput">
+        <div class="sp-type" id="spType"></div>
+      </div>
+      <button class="sp-close" id="spClose">&times;</button>
+    </div>
+    <div class="sp-body" id="spBody"></div>
+    <div class="sp-delete-row">
+      <button class="btn full" id="spDeleteBtn" style="border-color:var(--rose); color:var(--rose);">Hapus Perangkat Ini</button>
+    </div>
+  </div>
+</div>
+
+<div class="drawer" id="drawer">
+  <div class="drawer-head">
+    <h3>Panduan &amp; Skenario Latihan</h3>
+    <button class="sp-close" id="drawerClose">&times;</button>
+  </div>
+  <div class="drawer-body">
+    <div class="drawer-tabs">
+      <button class="drawer-tab active" data-pane="cara">Cara Pakai</button>
+      <button class="drawer-tab" data-pane="skenario">Skenario Latihan</button>
+      <button class="drawer-tab" data-pane="perintah">Referensi Perintah CLI</button>
+    </div>
+
+    <div class="drawer-pane active" id="pane-cara">
+      <div class="hint-box" style="margin-bottom:10px;">🖱️ <b>Menempatkan perangkat:</b> seret ikon dari panel kiri ke kanvas, atau klik ikon lalu klik titik di kanvas.</div>
+      <div class="hint-box" style="margin-bottom:10px;">🔌 <b>Menyambung kabel:</b> klik tombol "Kabel" di toolbar, lalu klik dua perangkat berurutan untuk menghubungkannya. Port dipilih otomatis secara berurutan.</div>
+      <div class="hint-box" style="margin-bottom:10px;">✉️ <b>Kirim pesan (uji ping visual):</b> klik tombol "Surat" di toolbar, lalu klik &amp; seret dari PC/Router pengirim ke PC/Router penerima. Pesan masuk ke "Daftar Pesan" di pojok kanan bawah \u2014 tekan <b>▶ Mulai Kirim Semua</b> untuk mengirim semuanya sekaligus dan menonton amplopnya berjalan di kanvas.</div>
+      <div class="hint-box" style="margin-bottom:10px;">⚙️ <b>Konfigurasi:</b> klik sebuah perangkat (di luar mode kabel/surat) untuk membuka panel konfigurasi di kanan. PC punya form IP + Command Prompt; Router &amp; Switch punya terminal CLI ala Cisco IOS.</div>
+      <div class="hint-box" style="margin-bottom:10px;">🗑️ <b>Menghapus:</b> pilih perangkat/kabel lalu klik "Hapus" di toolbar, atau gunakan tombol "Hapus Perangkat Ini" di panel konfigurasi.</div>
+      <div class="hint-box">💾 <b>Menyimpan pekerjaan:</b> progres TIDAK tersimpan otomatis. Klik "Simpan (.json)" untuk mengunduh topologi, dan "Buka" untuk memuatnya kembali kapan saja.</div>
+    </div>
+
+    <div class="drawer-pane" id="pane-skenario">
+      <div class="scenario-card">
+        <h4>1. Jaringan LAN Sederhana</h4>
+        <p>Tujuan: memahami dasar pengalamatan IP dalam satu jaringan.</p>
+        <ol>
+          <li>Tempatkan 2 PC dan 1 Switch, sambungkan dengan kabel.</li>
+          <li>Klik tiap PC, atur IP &amp; Subnet Mask satu jaringan (misal 192.168.1.10/24 dan 192.168.1.20/24).</li>
+          <li>Buka Command Prompt salah satu PC, ketik <code>ping [IP PC lain]</code>.</li>
+        </ol>
+      </div>
+      <div class="scenario-card">
+        <h4>2. Menghubungkan 2 Jaringan dengan Router</h4>
+        <p>Tujuan: memahami fungsi default gateway &amp; interface router.</p>
+        <ol>
+          <li>Buat 2 PC di subnet berbeda, masing-masing ke Switch berbeda, lalu ke Router.</li>
+          <li>Di CLI Router: <code>enable</code> → <code>configure terminal</code> → <code>interface gi0/0</code> → <code>ip address ...</code> → <code>no shutdown</code> (ulangi untuk gi0/1).</li>
+          <li>Atur Default Gateway di tiap PC ke IP interface Router yang satu subnet dengannya.</li>
+          <li>Uji ping antar PC.</li>
+        </ol>
+      </div>
+      <div class="scenario-card">
+        <h4>3. VLAN Dasar (Isolasi Jaringan)</h4>
+        <p>Tujuan: memahami bahwa VLAN memisahkan jaringan meski satu Switch fisik.</p>
+        <ol>
+          <li>2 PC ke 1 Switch yang sama, IP di subnet yang SAMA.</li>
+          <li>Di CLI Switch: buat <code>vlan 10</code>, lalu pada tiap interface: <code>switchport access vlan 10</code> (untuk PC1) dan biarkan PC2 di VLAN 1.</li>
+          <li>Uji ping — seharusnya GAGAL meski satu subnet, karena beda VLAN.</li>
+          <li>Samakan VLAN keduanya, uji ping lagi — seharusnya berhasil.</li>
+        </ol>
+      </div>
+      <div class="scenario-card">
+        <h4>4. Static Routing 2 Router Berantai</h4>
+        <p>Tujuan: memahami static routing multi-hop.</p>
+        <ol>
+          <li>Topologi: PC1—R1—R2—PC2, dengan 3 jaringan berbeda (jaringan PC1, jaringan penghubung R1-R2, jaringan PC2).</li>
+          <li>Konfigurasi semua interface router (IP address + no shutdown).</li>
+          <li>Di R1: <code>ip route [jaringan PC2] [mask] [IP R2]</code>. Di R2: <code>ip route [jaringan PC1] [mask] [IP R1]</code>.</li>
+          <li>Uji ping PC1 ke PC2 — perhatikan log tiap hop di jendela ping.</li>
+        </ol>
+      </div>
+    </div>
+
+    <div class="drawer-pane" id="pane-perintah">
+      <table class="cmd-table">
+        <tr><th colspan="2">MODE UMUM (Router &amp; Switch)</th></tr>
+        <tr><td><code>enable</code></td><td>Masuk mode privileged</td></tr>
+        <tr><td><code>configure terminal</code></td><td>Masuk mode konfigurasi global</td></tr>
+        <tr><td><code>hostname [nama]</code></td><td>Ganti nama perangkat</td></tr>
+        <tr><td><code>interface gi0/0</code> / <code>fa0/1</code></td><td>Masuk konfigurasi sebuah interface</td></tr>
+        <tr><td><code>exit</code> / <code>end</code></td><td>Naik satu level / langsung ke privileged</td></tr>
+        <tr><td><code>show running-config</code></td><td>Lihat konfigurasi aktif</td></tr>
+      </table>
+      <table class="cmd-table">
+        <tr><th colspan="2">ROUTER</th></tr>
+        <tr><td><code>ip address [ip] [mask]</code></td><td>Set IP interface (di config-if)</td></tr>
+        <tr><td><code>no shutdown</code></td><td>Aktifkan interface (WAJIB, default mati)</td></tr>
+        <tr><td><code>ip route [net] [mask] [next-hop]</code></td><td>Tambah rute statis (di config)</td></tr>
+        <tr><td><code>show ip interface brief</code></td><td>Ringkasan status semua interface</td></tr>
+        <tr><td><code>show ip route</code></td><td>Lihat tabel routing</td></tr>
+      </table>
+      <table class="cmd-table">
+        <tr><th colspan="2">SWITCH</th></tr>
+        <tr><td><code>vlan [id]</code></td><td>Buat/masuk VLAN (di config)</td></tr>
+        <tr><td><code>name [nama]</code></td><td>Beri nama VLAN (di config-vlan)</td></tr>
+        <tr><td><code>switchport mode access</code></td><td>Set port sebagai access (di config-if)</td></tr>
+        <tr><td><code>switchport access vlan [id]</code></td><td>Masukkan port ke VLAN tertentu</td></tr>
+        <tr><td><code>switchport mode trunk</code></td><td>Set port sebagai trunk (bawa semua VLAN)</td></tr>
+        <tr><td><code>show vlan brief</code></td><td>Lihat daftar VLAN &amp; anggotanya</td></tr>
+      </table>
+      <table class="cmd-table">
+        <tr><th colspan="2">PC (Command Prompt)</th></tr>
+        <tr><td><code>ipconfig</code></td><td>Lihat konfigurasi IP saat ini</td></tr>
+        <tr><td><code>ping [ip]</code></td><td>Uji koneksi ke alamat IP tujuan</td></tr>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+
+/* =========================================================
+   ENGINE — IP math, device model, L2 segments (VLAN-aware), ping
+========================================================= */
+function parseIP(str){
+  const parts = String(str).trim().split('.');
+  if(parts.length!==4) return null;
+  const nums = parts.map(p=>Number(p));
+  if(nums.some(n=>!Number.isInteger(n)||n<0||n>255)) return null;
+  return nums;
+}
+function ipToInt(arr){ return ((arr[0]<<24) | (arr[1]<<16) | (arr[2]<<8) | arr[3]) >>> 0; }
+function intToIp(n){ return [(n>>>24)&255,(n>>>16)&255,(n>>>8)&255,n&255].join('.'); }
+function maskPrefixLen(maskArr){
+  const n = ipToInt(maskArr); let count=0;
+  for(let i=31;i>=0;i--){ if((n>>>i)&1) count++; else break; }
+  return count;
+}
+function sameSubnet(ipA, ipB, maskArr){
+  const m = ipToInt(maskArr);
+  return (ipToInt(ipA)&m) === (ipToInt(ipB)&m);
+}
+function networkOf(ipArr, maskArr){ return (ipToInt(ipArr) & ipToInt(maskArr)) >>> 0; }
+
+let uid = 1;
+function newId(){ return 'd'+(uid++); }
+
+function makeDevice(type, name){
+  const d = { id:newId(), type, name, x:100, y:100, ports:[], gateway:null, routingTable:[], vlans:{1:{name:'default'}}, cli:{mode:'user', curIf:null, curVlan:null}, termLines:[] };
+  let portNames;
+  if(type==='pc'){ portNames=['FastEthernet0']; }
+  else if(type==='router'){ portNames=['GigabitEthernet0/0','GigabitEthernet0/1','GigabitEthernet0/2','GigabitEthernet0/3']; }
+  else if(type==='switch'){ portNames=Array.from({length:8},(_,i)=>'FastEthernet0/'+(i+1)); }
+  else if(type==='hub'){ portNames=Array.from({length:4},(_,i)=>'Port'+(i+1)); }
+  portNames.forEach((pn,i)=>{
+    d.ports.push({ id:'p'+i, name:pn, ip:null, mask:null, shutdown: type==='router', mode: type==='switch' ? 'access' : undefined, vlan: type==='switch' ? 1 : undefined });
+  });
+  return d;
+}
+
+function getDevice(devices, id){ return devices.find(d=>d.id===id); }
+function getPort(devices, deviceId, portId){ const d=getDevice(devices,deviceId); return d ? d.ports.find(p=>p.id===portId) : null; }
+function linkPartner(links, deviceId, portId){
+  for(const l of links){
+    if(l.a.deviceId===deviceId && l.a.portId===portId) return l.b;
+    if(l.b.deviceId===deviceId && l.b.portId===portId) return l.a;
+  }
+  return null;
+}
+function freePort(device, links){
+  return device.ports.find(p => !linkPartner(links, device.id, p.id));
+}
+
+function portKey(deviceId, portId){ return deviceId+':'+portId; }
+function buildGraph(devices, links, vlanFilter){
+  const adj = new Map();
+  function addEdge(k1,k2){ if(!adj.has(k1))adj.set(k1,new Set()); if(!adj.has(k2))adj.set(k2,new Set()); adj.get(k1).add(k2); adj.get(k2).add(k1); }
+  devices.forEach(d=> d.ports.forEach(p=>{ const k=portKey(d.id,p.id); if(!adj.has(k)) adj.set(k,new Set()); }));
+  links.forEach(l=> addEdge(portKey(l.a.deviceId,l.a.portId), portKey(l.b.deviceId,l.b.portId)));
+  devices.forEach(d=>{
+    if(d.type==='hub'){
+      for(let i=0;i<d.ports.length;i++) for(let j=i+1;j<d.ports.length;j++) addEdge(portKey(d.id,d.ports[i].id), portKey(d.id,d.ports[j].id));
+    } else if(d.type==='switch' && vlanFilter!==null){
+      const member = p => (p.mode==='trunk') || (p.mode==='access' && p.vlan===vlanFilter);
+      for(let i=0;i<d.ports.length;i++) for(let j=i+1;j<d.ports.length;j++) if(member(d.ports[i]) && member(d.ports[j])) addEdge(portKey(d.id,d.ports[i].id), portKey(d.id,d.ports[j].id));
+    }
+  });
+  return adj;
+}
+function componentsOf(adj){
+  const segOf = new Map(); let segCount=0;
+  for(const startKey of adj.keys()){
+    if(segOf.has(startKey)) continue;
+    const segId = segCount++; const queue=[startKey]; segOf.set(startKey, segId);
+    while(queue.length){ const cur=queue.pop(); for(const nb of adj.get(cur)){ if(!segOf.has(nb)){ segOf.set(nb,segId); queue.push(nb); } } }
+  }
+  return segOf;
+}
+function computeSegments(devices, links){
+  const vlanIds = new Set([1]);
+  devices.forEach(d=>{ if(d.type==='switch'){ Object.keys(d.vlans||{}).forEach(v=>vlanIds.add(Number(v))); d.ports.forEach(p=>{ if(p.mode==='access'&&p.vlan!=null) vlanIds.add(Number(p.vlan)); }); } });
+  const byVlan = {}; vlanIds.forEach(v=>{ byVlan[v]=componentsOf(buildGraph(devices,links,v)); });
+  const vlanAgnostic = componentsOf(buildGraph(devices,links,null));
+  return { vlanAgnostic, byVlan };
+}
+function isL2Reachable(segments, keyA, keyB){
+  const va = segments.vlanAgnostic;
+  if(va.get(keyA)!==undefined && va.get(keyA)===va.get(keyB)) return true;
+  for(const v in segments.byVlan){ const m=segments.byVlan[v]; if(m.get(keyA)!==undefined && m.get(keyA)===m.get(keyB)) return true; }
+  return false;
+}
+function isPortUp(devices, links, deviceId, portId){
+  const dev=getDevice(devices,deviceId), port=getPort(devices,deviceId,portId);
+  if(!port) return false;
+  const partner=linkPartner(links,deviceId,portId);
+  if(!partner) return false;
+  if(dev.type==='router' && port.shutdown) return false;
+  const pDev=getDevice(devices,partner.deviceId), pPort=getPort(devices,partner.deviceId,partner.portId);
+  if(pDev.type==='router' && pPort.shutdown) return false;
+  return true;
+}
+function connectedRoutes(devices, links, router){
+  const routes=[];
+  router.ports.forEach(p=>{ if(p.ip&&p.mask&&isPortUp(devices,links,router.id,p.id)) routes.push({network:networkOf(p.ip,p.mask), mask:p.mask, prefixLen:maskPrefixLen(p.mask), type:'connected', nextHop:null}); });
+  return routes;
+}
+function fullRoutingTable(devices, links, router){
+  const statics = router.routingTable.map(r=>({network:networkOf(r.network,r.mask), mask:r.mask, prefixLen:maskPrefixLen(r.mask), type:'static', nextHop:r.nextHop}));
+  return [...connectedRoutes(devices,links,router), ...statics];
+}
+function routeLookup(devices, links, router, destIpArr){
+  const table = fullRoutingTable(devices,links,router); let best=null;
+  for(const r of table){ if((ipToInt(destIpArr)&ipToInt(r.mask))>>>0 === r.network){ if(!best||r.prefixLen>best.prefixLen) best=r; } }
+  return best;
+}
+function findByIp(devices, ipArr){
+  for(const d of devices){
+    if(d.type==='pc'){ const p=d.ports[0]; if(p.ip && ipToInt(p.ip)===ipToInt(ipArr)) return {device:d,port:p}; }
+    else if(d.type==='router'){ for(const p of d.ports){ if(p.ip && ipToInt(p.ip)===ipToInt(ipArr)) return {device:d,port:p}; } }
+  }
+  return null;
+}
+function ping(devices, links, sourceDeviceId, destIpStr, maxHops){
+  maxHops = maxHops || 8;
+  const destIp = parseIP(destIpStr);
+  if(!destIp) return {success:false, log:['Alamat IP tujuan tidak valid.'], path:[]};
+  const segments = computeSegments(devices, links);
+  const log=[]; const target = findByIp(devices, destIp);
+  if(!target){ log.push('Ping ke '+destIpStr+': Request timed out. (Tidak ada perangkat dengan IP ini)'); return {success:false, log, path:[]}; }
+  const source = getDevice(devices, sourceDeviceId);
+  const path=[{id:source.id,name:source.name}];
+  if(source.type==='pc'){
+    const srcPort = source.ports[0];
+    if(!srcPort.ip || !srcPort.mask){ log.push('PC belum memiliki alamat IP. Konfigurasikan IP Address terlebih dahulu.'); return {success:false, log, path}; }
+    const srcKey = portKey(source.id, srcPort.id), dstKey = portKey(target.device.id, target.port.id);
+    if(sameSubnet(srcPort.ip, destIp, srcPort.mask) && isL2Reachable(segments,srcKey,dstKey) && isPortUp(devices,links,target.device.id,target.port.id)){
+      log.push('Pinging '+destIpStr+' with 32 bytes of data:'); log.push('Reply from '+destIpStr+': bytes=32 time<1ms TTL=128');
+      path.push({id:target.device.id,name:target.device.name}); return {success:true, log, path};
+    }
+    if(!source.gateway){ log.push('Ping ke '+destIpStr+': Destination host unreachable. (Default Gateway belum diatur)'); return {success:false, log, path}; }
+    const gw = parseIP(source.gateway); const gwHit = findByIp(devices, gw);
+    if(!gwHit || gwHit.device.type!=='router'){ log.push('Ping ke '+destIpStr+': Destination host unreachable. (Default Gateway tidak ditemukan di jaringan)'); return {success:false, log, path}; }
+    const gwKey = portKey(gwHit.device.id, gwHit.port.id);
+    if(!isL2Reachable(segments,srcKey,gwKey) || !isPortUp(devices,links,gwHit.device.id,gwHit.port.id)){
+      log.push('Ping ke '+destIpStr+': Destination host unreachable. (Default Gateway tidak terjangkau di segmen ini)'); return {success:false, log, path};
+    }
+    return routeFromRouter(devices, links, segments, gwHit.device, destIp, target, log, path, maxHops);
+  } else if(source.type==='router'){
+    return routeFromRouter(devices, links, segments, source, destIp, target, log, path, maxHops);
+  }
+  log.push('Perangkat ini tidak mendukung perintah ping.'); return {success:false, log, path};
+}
+function routeFromRouter(devices, links, segments, startRouter, destIp, target, log, path, maxHops){
+  let currentRouter = startRouter; const visited=new Set();
+  for(let hop=0; hop<maxHops; hop++){
+    if(visited.has(currentRouter.id)){ log.push('Ping gagal: terdeteksi routing loop.'); return {success:false, log, path}; }
+    visited.add(currentRouter.id);
+    if(!path.some(x=>x.id===currentRouter.id)) path.push({id:currentRouter.id,name:currentRouter.name});
+    for(const p of currentRouter.ports){
+      if(p.ip && p.mask && isPortUp(devices,links,currentRouter.id,p.id)){
+        const pKey=portKey(currentRouter.id,p.id), dKey=portKey(target.device.id,target.port.id);
+        if(sameSubnet(p.ip,destIp,p.mask) && isL2Reachable(segments,pKey,dKey) && isPortUp(devices,links,target.device.id,target.port.id)){
+          log.push('Pinging '+intToIp(ipToInt(destIp))+' with 32 bytes of data:'); log.push('Reply from '+intToIp(ipToInt(destIp))+': bytes=32 time<1ms TTL=127');
+          path.push({id:target.device.id,name:target.device.name}); return {success:true, log, path};
+        }
+      }
+    }
+    const route = routeLookup(devices, links, currentRouter, destIp);
+    if(!route){ log.push('Ping gagal dari '+currentRouter.name+': Destination net unreachable. (Tidak ada entri routing table yang cocok \u2014 cek "ip route")'); return {success:false, log, path}; }
+    if(route.type==='connected'){ log.push('Ping gagal: rute connected ditemukan tapi tujuan tidak berada di segmen tersebut (periksa VLAN/kabel).'); return {success:false, log, path}; }
+    const nextHopIp = route.nextHop; let outPort=null;
+    for(const p of currentRouter.ports){
+      if(p.ip && p.mask && isPortUp(devices,links,currentRouter.id,p.id) && sameSubnet(p.ip,nextHopIp,p.mask)){
+        const pKey=portKey(currentRouter.id,p.id); const nh=findByIp(devices,nextHopIp);
+        if(nh){ const nhKey=portKey(nh.device.id,nh.port.id); if(isL2Reachable(segments,pKey,nhKey)){ outPort=p; break; } }
+      }
+    }
+    if(!outPort){ log.push('Ping gagal dari '+currentRouter.name+': next-hop '+intToIp(ipToInt(nextHopIp))+' tidak terjangkau.'); return {success:false, log, path}; }
+    const nextHopHit = findByIp(devices, nextHopIp);
+    if(!nextHopHit || nextHopHit.device.type!=='router'){ log.push('Ping gagal: next-hop bukan sebuah router yang valid.'); return {success:false, log, path}; }
+    currentRouter = nextHopHit.device;
+  }
+  log.push('Ping gagal: melebihi batas hop maksimum (TTL expired).'); return {success:false, log, path};
+}
+
+/* =========================================================
+   CLI PARSER — Cisco IOS-style commands for Router & Switch
+========================================================= */
+function resolveInterfaceName(device, token){
+  const t = token.toLowerCase().replace(/[^a-z0-9\/]/g,'');
+  for(const p of device.ports){
+    const full = p.name.toLowerCase();
+    if(t === full) return p;
+    if(full.startsWith('gigabitethernet')){ const num=full.replace('gigabitethernet',''); if(t===('gi'+num)||t===('g'+num)||t===('gigabitethernet'+num)) return p; }
+    if(full.startsWith('fastethernet')){ const num=full.replace('fastethernet',''); if(t===('fa'+num)||t===('f'+num)||t===('fastethernet'+num)) return p; }
+    if(full.startsWith('port')){ if(t===full) return p; }
+  }
+  return null;
+}
+function ok(lines){ return {lines: Array.isArray(lines)?lines:[lines]}; }
+function cliErr(line){ return {lines:[line]}; }
+function prompt(device){
+  const mode=device.cli.mode, name=device.name;
+  if(mode==='user') return name+'>';
+  if(mode==='priv') return name+'#';
+  if(mode==='config') return name+'(config)#';
+  if(mode==='config-if') return name+'(config-if)#';
+  if(mode==='config-vlan') return name+'(config-vlan)#';
+  return name+'>';
+}
+function execCommand(device, rawLine){
+  const line = rawLine.trim(); if(line==='') return ok([]);
+  const parts = line.split(/\s+/); const cmd = parts[0].toLowerCase(); const mode = device.cli.mode;
+  if(cmd==='?') return ok(helpFor(device));
+  if(cmd==='enable'||cmd==='en'){ if(mode==='user'){ device.cli.mode='priv'; return ok([]); } return cliErr('% Already in privileged mode'); }
+  if(cmd==='disable'){ if(mode==='priv'){ device.cli.mode='user'; return ok([]); } return cliErr('% Command not available in this mode'); }
+  if(cmd==='configure'||cmd==='conf'){
+    if(mode!=='priv') return cliErr('% Invalid input detected (mode belum privileged \u2014 ketik "enable" dahulu)');
+    if(parts[1] && ['terminal','t'].includes(parts[1].toLowerCase())){ device.cli.mode='config'; return ok(['Enter configuration commands, one per line.  End with CNTL/Z.']); }
+    return cliErr('% Incomplete command. Gunakan: configure terminal');
+  }
+  if(cmd==='end'){ device.cli.mode='priv'; device.cli.curIf=null; device.cli.curVlan=null; return ok([]); }
+  if(cmd==='exit'){
+    if(mode==='config-if'||mode==='config-vlan'){ device.cli.mode='config'; device.cli.curIf=null; device.cli.curVlan=null; return ok([]); }
+    if(mode==='config'){ device.cli.mode='priv'; return ok([]); }
+    if(mode==='priv'){ device.cli.mode='user'; return ok([]); }
+    return ok([]);
+  }
+  if(cmd==='hostname'){ if(mode!=='config') return cliErr('% Invalid input detected'); if(!parts[1]) return cliErr('% Incomplete command.'); device.name=parts[1]; return ok([]); }
+  if(cmd==='interface'||cmd==='int'){
+    if(mode!=='config') return cliErr('% Invalid input detected');
+    const p = resolveInterfaceName(device, parts.slice(1).join(''));
+    if(!p) return cliErr('% Invalid interface. Contoh: interface gi0/0 (router) atau interface fa0/1 (switch)');
+    device.cli.mode='config-if'; device.cli.curIf=p.id; return ok([]);
+  }
+  if(mode==='config-if'){
+    const p = device.ports.find(pp=>pp.id===device.cli.curIf);
+    if(cmd==='ip' && parts[1]==='address'){
+      if(device.type!=='router') return cliErr('% ip address hanya berlaku pada interface Router di simulator ini');
+      const ip=parseIP(parts[2]), mask=parseIP(parts[3]);
+      if(!ip||!mask) return cliErr('% Incomplete command. Gunakan: ip address <ip> <mask>');
+      p.ip=ip; p.mask=mask; return ok([]);
+    }
+    if(cmd==='no' && parts[1]==='shutdown'){ if(device.type!=='router') return ok([]); p.shutdown=false; return ok(['%LINK-3-UPDOWN: Interface '+p.name+', changed state to up']); }
+    if(cmd==='shutdown'){ if(device.type!=='router') return ok([]); p.shutdown=true; return ok(['%LINK-3-UPDOWN: Interface '+p.name+', changed state to down']); }
+    if(cmd==='switchport' && device.type==='switch'){
+      if(parts[1]==='mode' && parts[2]==='access'){ p.mode='access'; return ok([]); }
+      if(parts[1]==='mode' && parts[2]==='trunk'){ p.mode='trunk'; return ok([]); }
+      if(parts[1]==='access' && parts[2]==='vlan'){
+        const vid=Number(parts[3]); if(!vid) return cliErr('% Incomplete command.');
+        if(!device.vlans[vid]) return cliErr('% VLAN '+vid+' belum dibuat. Gunakan "vlan '+vid+'" di global config terlebih dahulu.');
+        p.vlan=vid; p.mode='access'; return ok([]);
+      }
+      return cliErr('% Invalid input detected');
+    }
+    if(cmd==='description'){ p.description = parts.slice(1).join(' '); return ok([]); }
+    return cliErr('% Invalid input detected at "'+cmd+'"');
+  }
+  if(mode==='config-vlan'){
+    if(cmd==='name'){ device.vlans[device.cli.curVlan].name = parts[1]||('VLAN'+device.cli.curVlan); return ok([]); }
+    return cliErr('% Invalid input detected');
+  }
+  if(mode==='config'){
+    if(cmd==='vlan' && device.type==='switch'){
+      const vid=Number(parts[1]); if(!vid||vid<1||vid>4094) return cliErr('% Incomplete command. Gunakan: vlan <id 1-4094>');
+      if(!device.vlans[vid]) device.vlans[vid]={name:'VLAN'+vid};
+      device.cli.mode='config-vlan'; device.cli.curVlan=vid; return ok([]);
+    }
+    if(cmd==='ip' && parts[1]==='route' && device.type==='router'){
+      const net=parseIP(parts[2]), mask=parseIP(parts[3]), nh=parseIP(parts[4]);
+      if(!net||!mask||!nh) return cliErr('% Incomplete command. Gunakan: ip route <network> <mask> <next-hop>');
+      device.routingTable.push({network:net, mask:mask, nextHop:nh}); return ok([]);
+    }
+    if(cmd==='no' && parts[1]==='ip' && parts[2]==='route' && device.type==='router'){
+      const net=parseIP(parts[3]), mask=parseIP(parts[4]);
+      device.routingTable = device.routingTable.filter(r=> !(r.network.join('.')===net.join('.') && r.mask.join('.')===mask.join('.')));
+      return ok([]);
+    }
+    return cliErr('% Invalid input detected at "'+cmd+'"');
+  }
+  if(cmd==='show'||cmd==='sh'){
+    const sub=(parts[1]||'').toLowerCase();
+    if(device.type==='router' && sub==='ip' && (parts[2]||'').toLowerCase()==='interface' && (parts[3]||'').toLowerCase().startsWith('br')) return ok(showIpIntBrief(device));
+    if(device.type==='router' && sub==='ip' && (parts[2]||'').toLowerCase()==='route') return ok(showIpRoute(device));
+    if(device.type==='router' && (sub==='running-config'||sub==='run')) return ok(showRunningConfigRouter(device));
+    if(device.type==='switch' && sub==='vlan') return ok(showVlanBrief(device));
+    if(device.type==='switch' && (sub==='running-config'||sub==='run')) return ok(showRunningConfigSwitch(device));
+    return cliErr('% Perintah show ini belum didukung di simulator mini ini.');
+  }
+  return cliErr('% Unrecognized command: "'+cmd+'" (ketik "?" untuk bantuan)');
+}
+function showIpIntBrief(device){
+  const lines=['Interface           IP-Address       Status                  Protocol'];
+  device.ports.forEach(p=>{
+    const ip=p.ip?p.ip.join('.'):'unassigned'; const status=p.shutdown?'administratively down':'up'; const proto=p.shutdown?'down':'up';
+    lines.push(shortPortName(p.name).padEnd(20)+ip.padEnd(17)+status.padEnd(24)+proto);
+  });
+  return lines;
+}
+function maskLen(mask){ const n=((mask[0]<<24)|(mask[1]<<16)|(mask[2]<<8)|mask[3])>>>0; let c=0; for(let i=31;i>=0;i--){ if((n>>>i)&1)c++; else break; } return c; }
+function networkStr(ip,mask){ const net=ip.map((o,i)=>o&mask[i]); return net.join('.')+'/'+maskLen(mask); }
+function showIpRoute(device){
+  const lines=['Codes: C - connected, S - static',''];
+  device.ports.forEach(p=>{ if(p.ip&&p.mask&&!p.shutdown) lines.push('C    '+networkStr(p.ip,p.mask)+' is directly connected, '+p.name); });
+  device.routingTable.forEach(r=> lines.push('S    '+networkStr(r.network,r.mask)+' via '+r.nextHop.join('.')));
+  return lines;
+}
+function showRunningConfigRouter(device){
+  const lines=['Building configuration...','','hostname '+device.name,''];
+  device.ports.forEach(p=>{ lines.push('interface '+p.name); if(p.ip) lines.push(' ip address '+p.ip.join('.')+' '+p.mask.join('.')); lines.push(p.shutdown?' shutdown':' no shutdown'); });
+  device.routingTable.forEach(r=> lines.push('ip route '+r.network.join('.')+' '+r.mask.join('.')+' '+r.nextHop.join('.')));
+  return lines;
+}
+function showRunningConfigSwitch(device){
+  const lines=['Building configuration...','','hostname '+device.name,''];
+  Object.entries(device.vlans).forEach(([id,v])=>{ if(Number(id)!==1){ lines.push('vlan '+id); lines.push(' name '+v.name); } });
+  device.ports.forEach(p=>{ lines.push('interface '+p.name); lines.push(' switchport mode '+p.mode); if(p.mode==='access') lines.push(' switchport access vlan '+p.vlan); });
+  return lines;
+}
+function showVlanBrief(device){
+  const lines=['VLAN  Name                  Status   Ports'];
+  Object.entries(device.vlans).forEach(([id,v])=>{
+    const ports = device.ports.filter(p=>p.mode==='access' && p.vlan===Number(id)).map(p=>shortPortName(p.name)).join(', ');
+    lines.push(String(id).padEnd(6)+v.name.padEnd(22)+'active   '+ports);
+  });
+  return lines;
+}
+function helpFor(device){
+  const mode=device.cli.mode;
+  if(mode==='user') return ['enable  ping  show  exit'];
+  if(mode==='priv') return ['configure terminal  ping  show ip interface brief  show ip route  show running-config  disable'];
+  if(mode==='config') return ['hostname  interface  ip route  vlan  exit  end'];
+  if(mode==='config-if') return ['ip address  no shutdown  shutdown  switchport mode  switchport access vlan  description  exit'];
+  if(mode==='config-vlan') return ['name  exit'];
+  return [''];
+}
+function executePcCommand(pc, devices, links, line){
+  const parts=line.trim().split(/\s+/); const cmd=(parts[0]||'').toLowerCase();
+  if(cmd==='') return {lines:[]};
+  if(cmd==='ipconfig'){
+    const p=pc.ports[0];
+    return {lines:[
+      'Konfigurasi IP untuk '+pc.name+':',
+      '   Alamat IP . . . . . . . . . : '+(p.ip?p.ip.join('.'):'(belum diatur)'),
+      '   Subnet Mask . . . . . . . . : '+(p.mask?p.mask.join('.'):'(belum diatur)'),
+      '   Default Gateway . . . . . . : '+(pc.gateway||'(belum diatur)'),
+    ]};
+  }
+  if(cmd==='ping'){
+    if(!parts[1]) return {lines:['Penggunaan: ping [alamat ip]']};
+    const result = ping(devices, links, pc.id, parts[1]);
+    return {lines: result.log, pingResult: result};
+  }
+  return {lines:['\''+cmd+'\' tidak dikenali sebagai perintah. Perintah tersedia: ipconfig, ping']};
+}
+
+/* =========================================================
+   APP STATE & RENDERING
+========================================================= */
+let devices = [];
+let links = [];
+let selectedDeviceId = null;
+let selectedLinkId = null;
+let placementType = null;
+let cablingMode = false;
+let cablingFirst = null; // {deviceId}
+let dragState = null; // {deviceId, startX, startY, moved}
+let envelopeMode = false;
+let envelopeDrag = null; // {fromId, line}
+let messages = []; // {id, fromId, toId, status, detail}
+let sendingInProgress = false;
+
+const svg = document.getElementById('canvas');
+const linksLayer = document.createElementNS('http://www.w3.org/2000/svg','g'); linksLayer.id='linksLayer';
+const devicesLayer = document.createElementNS('http://www.w3.org/2000/svg','g'); devicesLayer.id='devicesLayer';
+const animLayer = document.createElementNS('http://www.w3.org/2000/svg','g'); animLayer.id='animLayer';
+// grid background
+const NS='http://www.w3.org/2000/svg';
+const defs = document.createElementNS(NS,'defs');
+defs.innerHTML = '<pattern id="gridPat" width="34" height="34" patternUnits="userSpaceOnUse"><circle class="grid-dot" cx="2" cy="2" r="1.3"></circle></pattern>';
+const bgRect = document.createElementNS(NS,'rect');
+bgRect.setAttribute('x','0'); bgRect.setAttribute('y','0'); bgRect.setAttribute('width','1600'); bgRect.setAttribute('height','900'); bgRect.setAttribute('fill','url(#gridPat)');
+svg.appendChild(defs); svg.appendChild(bgRect); svg.appendChild(linksLayer); svg.appendChild(devicesLayer); svg.appendChild(animLayer);
+
+const TYPE_COLOR = { pc:'#2dd4bf', switch:'#2dd4bf', router:'#f5a623', hub:'#a78bfa' };
+const TYPE_LABEL = { pc:'PC', switch:'Switch', router:'Router', hub:'Hub' };
+
+function svgPoint(evt){
+  const pt = svg.createSVGPoint(); pt.x=evt.clientX; pt.y=evt.clientY;
+  const ctm = svg.getScreenCTM(); if(!ctm) return {x:0,y:0};
+  const loc = pt.matrixTransform(ctm.inverse());
+  return {x:loc.x, y:loc.y};
+}
+
+function iconInner(type){
+  if(type==='pc') return '<rect x="-11" y="-9" width="22" height="14" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M-4 9h8M0 5v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>';
+  if(type==='switch') return '<rect x="-12" y="-6" width="24" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M-8 0h.01M-3 0h.01M2 0h.01M7 0h.01" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>';
+  if(type==='router') return '<rect x="-12" y="-4.5" width="24" height="10" rx="5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="-6" cy="0.5" r="1.1" fill="currentColor"/><circle cx="0" cy="0.5" r="1.1" fill="currentColor"/><circle cx="6" cy="0.5" r="1.1" fill="currentColor"/>';
+  if(type==='hub') return '<circle cx="0" cy="0" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="0" cy="0" r="2" fill="currentColor"/>';
+  return '';
+}
+
+function deviceSummary(d){
+  if(d.type==='pc'){ const p=d.ports[0]; return p.ip ? p.ip.join('.') : 'IP belum diatur'; }
+  if(d.type==='router'){ const up = d.ports.filter(p=>!p.shutdown && linkPartner(links,d.id,p.id)).length; return up+'/'+d.ports.length+' interface aktif'; }
+  if(d.type==='switch'){ const c = d.ports.filter(p=>linkPartner(links,d.id,p.id)).length; return c+' port tersambung'; }
+  if(d.type==='hub'){ const c = d.ports.filter(p=>linkPartner(links,d.id,p.id)).length; return c+' port tersambung'; }
+  return '';
+}
+
+function renderAll(){
+  linksLayer.innerHTML=''; devicesLayer.innerHTML='';
+  links.forEach(l=>{
+    const dA=getDevice(devices,l.a.deviceId), dB=getDevice(devices,l.b.deviceId);
+    if(!dA||!dB) return;
+    const up = isPortUp(devices,links,l.a.deviceId,l.a.portId) && isPortUp(devices,links,l.b.deviceId,l.b.portId);
+    const hit = document.createElementNS(NS,'line');
+    hit.setAttribute('x1',dA.x); hit.setAttribute('y1',dA.y); hit.setAttribute('x2',dB.x); hit.setAttribute('y2',dB.y);
+    hit.setAttribute('class','cable-hit');
+    hit.addEventListener('click', (e)=>{ e.stopPropagation(); selectLink(l.id); });
+    linksLayer.appendChild(hit);
+    const line = document.createElementNS(NS,'line');
+    line.setAttribute('x1',dA.x); line.setAttribute('y1',dA.y); line.setAttribute('x2',dB.x); line.setAttribute('y2',dB.y);
+    line.setAttribute('class','cable-line '+(up?'up':'down')+(selectedLinkId===l.id?' selected':''));
+    linksLayer.appendChild(line);
+    // port tags near each end
+    const pA = getPort(devices,l.a.deviceId,l.a.portId), pB=getPort(devices,l.b.deviceId,l.b.portId);
+    addPortTag(dA,dB,pA); addPortTag(dB,dA,pB);
+  });
+  devices.forEach(d=>{
+    const g = document.createElementNS(NS,'g');
+    g.setAttribute('class','device-g'+(selectedDeviceId===d.id?' selected':''));
+    g.setAttribute('transform','translate('+d.x+','+d.y+')');
+    g.dataset.id = d.id;
+    const circle = document.createElementNS(NS,'circle');
+    circle.setAttribute('r','34'); circle.setAttribute('class','device-body');
+    circle.setAttribute('fill', cablingFirst===d.id ? 'rgba(45,212,191,.18)' : '#16223a');
+    circle.setAttribute('stroke', TYPE_COLOR[d.type]); circle.setAttribute('stroke-width','2.5');
+    g.appendChild(circle);
+    const iconG = document.createElementNS(NS,'g');
+    iconG.setAttribute('style','color:'+TYPE_COLOR[d.type]);
+    iconG.innerHTML = iconInner(d.type);
+    g.appendChild(iconG);
+    const label = document.createElementNS(NS,'text');
+    label.setAttribute('y','52'); label.setAttribute('text-anchor','middle'); label.setAttribute('class','device-label');
+    label.textContent = d.name; g.appendChild(label);
+    const sub = document.createElementNS(NS,'text');
+    sub.setAttribute('y','66'); sub.setAttribute('text-anchor','middle'); sub.setAttribute('class','device-sub');
+    sub.textContent = deviceSummary(d); g.appendChild(sub);
+
+    g.addEventListener('pointerdown', (e)=> onDevicePointerDown(e, d));
+    devicesLayer.appendChild(g);
+  });
+  document.getElementById('emptyHint').classList.toggle('hidden', devices.length>0);
+}
+function addPortTag(from,to,port){
+  if(!port) return;
+  const dx=to.x-from.x, dy=to.y-from.y; const dist=Math.hypot(dx,dy)||1;
+  const ux=dx/dist, uy=dy/dist;
+  const x = from.x+ux*46, y = from.y+uy*46;
+  const t = document.createElementNS(NS,'text');
+  t.setAttribute('x',x); t.setAttribute('y',y); t.setAttribute('text-anchor','middle'); t.setAttribute('class','port-tag');
+  t.textContent = shortPortName(port.name);
+  linksLayer.appendChild(t);
+}
+function shortPortName(name){
+  return name.replace('GigabitEthernet','Gi').replace('FastEthernet','Fa');
+}
+
+/* ---------- pointer interaction: placement / drag / cabling / select ---------- */
+function onDevicePointerDown(e, d){
+  if(placementType) return; // ignore, canvas click handles placement
+  e.stopPropagation();
+  if(cablingMode){ handleCableClick(d); return; }
+  if(envelopeMode){ startEnvelopeDrag(e, d); return; }
+  dragState = { deviceId:d.id, startClientX:e.clientX, startClientY:e.clientY, origX:d.x, origY:d.y, moved:false };
+  window.addEventListener('pointermove', onWindowPointerMove);
+  window.addEventListener('pointerup', onWindowPointerUp);
+}
+function onWindowPointerMove(e){
+  if(!dragState) return;
+  const svgRect = svg.getBoundingClientRect();
+  const scale = 1600/svgRect.width; // viewBox width / rendered width
+  const dx = (e.clientX - dragState.startClientX) * scale;
+  const dy = (e.clientY - dragState.startClientY) * scale;
+  if(Math.abs(dx)>3 || Math.abs(dy)>3) dragState.moved = true;
+  const d = getDevice(devices, dragState.deviceId);
+  d.x = Math.max(40, Math.min(1560, dragState.origX + dx));
+  d.y = Math.max(40, Math.min(860, dragState.origY + dy));
+  renderAll();
+}
+function onWindowPointerUp(e){
+  window.removeEventListener('pointermove', onWindowPointerMove);
+  window.removeEventListener('pointerup', onWindowPointerUp);
+  if(dragState && !dragState.moved){ selectDevice(dragState.deviceId); }
+  dragState = null;
+}
+
+/* ---------- envelope (simple PDU) drag: click & drag from one PC/Router to another ---------- */
+function canSendType(type){ return type==='pc' || type==='router'; }
+function startEnvelopeDrag(e, d){
+  if(!canSendType(d.type)){ toast('Hanya PC atau Router yang dapat mengirim pesan.', true); return; }
+  const line = document.createElementNS(NS,'line');
+  line.setAttribute('class','envelope-drag-line');
+  line.setAttribute('x1',d.x); line.setAttribute('y1',d.y); line.setAttribute('x2',d.x); line.setAttribute('y2',d.y);
+  animLayer.appendChild(line);
+  const icon = document.createElementNS(NS,'g');
+  icon.setAttribute('class','envelope-drag-icon');
+  icon.setAttribute('transform','translate('+d.x+','+d.y+')');
+  icon.innerHTML = envelopeSvgInner('#f5a623');
+  animLayer.appendChild(icon);
+  envelopeDrag = { fromId:d.id, line, icon };
+  window.addEventListener('pointermove', onEnvelopeDragMove);
+  window.addEventListener('pointerup', onEnvelopeDragUp);
+}
+function onEnvelopeDragMove(e){
+  if(!envelopeDrag) return;
+  const pt = svgPoint(e);
+  envelopeDrag.line.setAttribute('x2', pt.x); envelopeDrag.line.setAttribute('y2', pt.y);
+  envelopeDrag.icon.setAttribute('transform','translate('+pt.x+','+pt.y+')');
+}
+function deviceElAt(clientX, clientY){
+  const el = document.elementFromPoint(clientX, clientY);
+  if(!el) return null;
+  const g = el.closest('.device-g');
+  return g ? g.dataset.id : null;
+}
+function onEnvelopeDragUp(e){
+  window.removeEventListener('pointermove', onEnvelopeDragMove);
+  window.removeEventListener('pointerup', onEnvelopeDragUp);
+  if(envelopeDrag){ envelopeDrag.line.remove(); envelopeDrag.icon.remove(); }
+  const fromId = envelopeDrag ? envelopeDrag.fromId : null;
+  envelopeDrag = null;
+  if(!fromId) return;
+  const targetId = deviceElAt(e.clientX, e.clientY);
+  if(!targetId){ return; }
+  if(targetId === fromId){ toast('Tujuan tidak boleh sama dengan pengirim.', true); return; }
+  const toDevice = getDevice(devices, targetId);
+  if(!canSendType(toDevice.type)){ toast('Hanya PC atau Router yang dapat menerima pesan.', true); return; }
+  addMessage(fromId, targetId);
+}
+function envelopeSvgInner(color){
+  return '<rect x="-9" y="-6.5" width="18" height="13" rx="1.5" fill="'+color+'" stroke="#05201c" stroke-width="1"/>'
+       + '<path d="M-9 -6.5 L0 1.5 L9 -6.5" stroke="#05201c" stroke-width="1" fill="none" stroke-linejoin="round"/>';
+}
+
+function addMessage(fromId, toId){
+  messages.push({ id:'m'+Date.now()+Math.floor(Math.random()*1000), fromId, toId, status:'pending', detail:'' });
+  renderMessages();
+  const f=getDevice(devices,fromId), t=getDevice(devices,toId);
+  toast('Pesan ditambahkan: '+f.name+' \u2192 '+t.name+'. Tekan "Mulai Kirim Semua" untuk mengirim.');
+}
+
+function renderMessages(){
+  const panel = document.getElementById('msgPanel');
+  panel.style.display = messages.length>0 ? 'flex' : 'none';
+  document.getElementById('msgCount').textContent = messages.length;
+  const body = document.getElementById('msgBody');
+  body.innerHTML='';
+  if(messages.length===0){ body.innerHTML = '<div class="msg-empty">Belum ada pesan.</div>'; return; }
+  messages.forEach((m,i)=>{
+    const f = getDevice(devices, m.fromId), t = getDevice(devices, m.toId);
+    const row = document.createElement('div'); row.className='msg-row';
+    const fName = f ? f.name : '(dihapus)', tName = t ? t.name : '(dihapus)';
+    const statusLabel = {pending:'Menunggu', sending:'Mengirim\u2026', success:'Berhasil', fail:'Gagal'}[m.status];
+    row.innerHTML = '<span class="msg-num">'+(i+1)+'</span>'
+      + '<span class="msg-route" title="'+fName+' \u2192 '+tName+(m.detail?(' \u2014 '+m.detail):'')+'">'+fName+' \u2192 '+tName+'</span>'
+      + '<span class="msg-status '+m.status+'">'+statusLabel+'</span>'
+      + '<button class="msg-del" data-id="'+m.id+'" title="Hapus">&times;</button>';
+    row.querySelector('.msg-del').addEventListener('click', ()=>{
+      messages = messages.filter(x=>x.id!==m.id); renderMessages();
+    });
+    body.appendChild(row);
+  });
+}
+
+document.getElementById('toolEnvelope').addEventListener('click', ()=>{
+  envelopeMode = !envelopeMode;
+  cablingMode=false; cablingFirst=null; placementType=null;
+  document.querySelectorAll('.pal-item').forEach(x=>x.classList.remove('armed'));
+  document.getElementById('toolCable').classList.remove('active');
+  svg.classList.remove('placing','cabling');
+  svg.classList.toggle('envelope-mode', envelopeMode);
+  document.getElementById('toolEnvelope').classList.toggle('active', envelopeMode);
+  updateHint(); renderAll();
+});
+document.getElementById('msgStartBtn').addEventListener('click', startSendingMessages);
+document.getElementById('msgClearBtn').addEventListener('click', ()=>{
+  if(sendingInProgress) return;
+  messages=[]; renderMessages();
+});
+document.getElementById('msgCollapseBtn').addEventListener('click', ()=>{
+  document.getElementById('msgPanel').classList.toggle('collapsed');
+});
+
+async function startSendingMessages(){
+  if(sendingInProgress || messages.length===0) return;
+  sendingInProgress = true;
+  document.getElementById('msgStartBtn').disabled = true;
+  document.getElementById('msgStartBtn').textContent = 'Mengirim\u2026';
+  let successCount=0;
+  for(const m of messages){
+    const f = getDevice(devices, m.fromId), t = getDevice(devices, m.toId);
+    if(!f || !t){ m.status='fail'; m.detail='Perangkat sudah dihapus'; renderMessages(); continue; }
+    m.status='sending'; renderMessages();
+    const destIp = deviceIdentityIp(t);
+    if(!destIp){ m.status='fail'; m.detail='Perangkat tujuan belum memiliki IP'; renderMessages(); await sleep(500); continue; }
+    const result = ping(devices, links, f.id, destIp);
+    await animatePacketPromise(result, 'envelope');
+    m.status = result.success ? 'success' : 'fail';
+    m.detail = result.log[result.log.length-1];
+    if(result.success) successCount++;
+    renderMessages();
+    await sleep(200);
+  }
+  sendingInProgress = false;
+  document.getElementById('msgStartBtn').disabled = false;
+  document.getElementById('msgStartBtn').textContent = '\u25B6 Mulai Kirim Semua';
+  toast(successCount+' dari '+messages.length+' pesan berhasil terkirim.', successCount<messages.length);
+}
+function deviceIdentityIp(d){
+  if(d.type==='pc'){ const p=d.ports[0]; return p.ip ? p.ip.join('.') : null; }
+  if(d.type==='router'){ const p=d.ports.find(pp=>pp.ip); return p ? p.ip.join('.') : null; }
+  return null;
+}
+function sleep(ms){ return new Promise(res=>setTimeout(res,ms)); }
+function animatePacketPromise(result, iconType){
+  return new Promise(resolve=>{
+    const path = result.path;
+    if(!path || path.length<2){ resolve(); return; }
+    let i=0;
+    function step(){
+      if(i>=path.length-1){ resolve(); return; }
+      const from = getDevice(devices, path[i].id), to = getDevice(devices, path[i+1].id);
+      if(!from||!to){ resolve(); return; }
+      const isLastLeg = i===path.length-2;
+      const color = (isLastLeg && !result.success) ? '#fb7185' : '#2dd4bf';
+      let node;
+      if(iconType==='envelope'){
+        node = document.createElementNS(NS,'g');
+        node.setAttribute('class','packet-envelope');
+        node.setAttribute('transform','translate('+from.x+','+from.y+')');
+        node.innerHTML = envelopeSvgInner(color);
+      } else {
+        node = document.createElementNS(NS,'circle');
+        node.setAttribute('cx',from.x); node.setAttribute('cy',from.y); node.setAttribute('r','7');
+        node.setAttribute('fill', color); node.setAttribute('class','packet-dot');
+      }
+      animLayer.appendChild(node);
+      requestAnimationFrame(()=> requestAnimationFrame(()=>{
+        if(iconType==='envelope') node.setAttribute('transform','translate('+to.x+','+to.y+')');
+        else { node.setAttribute('cx',to.x); node.setAttribute('cy',to.y); }
+      }));
+      setTimeout(()=>{ node.remove(); i++; step(); }, 620);
+    }
+    step();
+  });
+}
+
+svg.addEventListener('click', (e)=>{
+  if(placementType){
+    const pt = svgPoint(e);
+    const d = makeDevice(placementType, nextName(placementType));
+    d.x = pt.x; d.y = pt.y;
+    devices.push(d);
+    renderAll();
+    return;
+  }
+  // click empty space: deselect
+  selectDevice(null); selectLink(null);
+});
+
+function nextName(type){
+  const base = TYPE_LABEL[type];
+  let n=1;
+  while(devices.some(d=>d.name===base+n)) n++;
+  return base+n;
+}
+
+function handleCableClick(d){
+  if(!cablingFirst){ cablingFirst = d.id; renderAll(); updateHint(); return; }
+  if(cablingFirst === d.id){ cablingFirst=null; renderAll(); updateHint(); return; }
+  const devA = getDevice(devices, cablingFirst), devB = d;
+  const pA = freePort(devA, links), pB = freePort(devB, links);
+  if(!pA){ toast('Semua port di '+devA.name+' sudah terpakai.', true); cablingFirst=null; renderAll(); updateHint(); return; }
+  if(!pB){ toast('Semua port di '+devB.name+' sudah terpakai.', true); cablingFirst=null; renderAll(); updateHint(); return; }
+  links.push({ id:'l'+Date.now()+Math.floor(Math.random()*1000), a:{deviceId:devA.id,portId:pA.id}, b:{deviceId:devB.id,portId:pB.id} });
+  toast(devA.name+' ('+shortPortName(pA.name)+') \u2194 '+devB.name+' ('+shortPortName(pB.name)+') tersambung.');
+  cablingFirst = null;
+  renderAll();
+  updateHint();
+}
+
+/* ---------- palette: drag & click-to-arm ---------- */
+document.querySelectorAll('.pal-item').forEach(el=>{
+  el.addEventListener('dragstart', (e)=>{ e.dataTransfer.setData('text/plain', el.dataset.type); });
+  el.addEventListener('click', ()=>{
+    const type = el.dataset.type;
+    if(placementType === type){ placementType=null; } else { placementType = type; cablingMode=false; cablingFirst=null; envelopeMode=false; document.getElementById('toolCable').classList.remove('active'); document.getElementById('toolEnvelope').classList.remove('active'); svg.classList.remove('envelope-mode'); }
+    document.querySelectorAll('.pal-item').forEach(x=>x.classList.toggle('armed', x.dataset.type===placementType));
+    svg.classList.toggle('placing', !!placementType);
+    svg.classList.remove('cabling');
+    updateHint();
+  });
+});
+document.getElementById('canvasWrap').addEventListener('dragover', (e)=> e.preventDefault());
+document.getElementById('canvasWrap').addEventListener('drop', (e)=>{
+  e.preventDefault();
+  const type = e.dataTransfer.getData('text/plain');
+  if(!type) return;
+  const pt = svgPoint(e);
+  const d = makeDevice(type, nextName(type));
+  d.x=pt.x; d.y=pt.y; devices.push(d); renderAll();
+});
+
+/* ---------- toolbar ---------- */
+document.getElementById('toolCable').addEventListener('click', ()=>{
+  cablingMode = !cablingMode; cablingFirst=null;
+  placementType=null; envelopeMode=false;
+  document.querySelectorAll('.pal-item').forEach(x=>x.classList.remove('armed'));
+  document.getElementById('toolEnvelope').classList.remove('active');
+  svg.classList.remove('placing','envelope-mode'); svg.classList.toggle('cabling', cablingMode);
+  document.getElementById('toolCable').classList.toggle('active', cablingMode);
+  updateHint(); renderAll();
+});
+document.getElementById('toolDelete').addEventListener('click', ()=>{
+  if(selectedDeviceId){ deleteDevice(selectedDeviceId); }
+  else if(selectedLinkId){ deleteLink(selectedLinkId); }
+  else toast('Pilih perangkat atau kabel terlebih dahulu.', true);
+});
+document.getElementById('btnReset').addEventListener('click', ()=>{
+  if(devices.length===0) return;
+  if(confirm('Hapus seluruh topologi di kanvas? Tindakan ini tidak bisa dibatalkan.')){
+    devices=[]; links=[]; messages=[]; selectedDeviceId=null; selectedLinkId=null; closeSidePanel(); renderAll(); renderMessages();
+  }
+});
+document.getElementById('btnSave').addEventListener('click', ()=>{
+  const data = JSON.stringify({devices, links}, null, 2);
+  const blob = new Blob([data], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = 'topologi-jaringan.json';
+  document.body.appendChild(a); a.click(); a.remove();
+  toast('Topologi diunduh sebagai topologi-jaringan.json');
+});
+document.getElementById('btnLoad').addEventListener('click', ()=> document.getElementById('fileLoad').click());
+document.getElementById('fileLoad').addEventListener('change', (e)=>{
+  const file = e.target.files[0]; if(!file) return;
+  const reader = new FileReader();
+  reader.onload = ()=>{
+    try{
+      const data = JSON.parse(reader.result);
+      if(!data.devices || !data.links) throw new Error('format tidak sesuai');
+      devices = data.devices; links = data.links;
+      let maxN=0;
+      devices.forEach(d=>{ const m=/^d(\d+)$/.exec(d.id); if(m) maxN=Math.max(maxN, Number(m[1])); });
+      uid = maxN+1;
+      selectedDeviceId=null; selectedLinkId=null; closeSidePanel();
+      messages=[]; renderMessages();
+      renderAll();
+      toast('Topologi berhasil dimuat.');
+    } catch(err){ toast('Gagal memuat file: '+err.message, true); }
+  };
+  reader.readAsText(file);
+  e.target.value='';
+});
+
+function updateHint(){
+  const hint = document.getElementById('canvasHint');
+  if(placementType){ hint.innerHTML='Klik di kanvas untuk menempatkan <b>'+TYPE_LABEL[placementType]+'</b>. Klik ikonnya lagi untuk membatalkan.'; hint.classList.add('show'); }
+  else if(cablingMode){ hint.innerHTML = cablingFirst ? 'Sekarang klik perangkat <b>kedua</b> untuk menyambungkan kabel.' : 'Mode Kabel aktif \u2014 klik perangkat <b>pertama</b>, lalu perangkat kedua.'; hint.classList.add('show'); }
+  else if(envelopeMode){ hint.innerHTML = 'Mode Surat aktif \u2014 klik &amp; seret dari PC/Router <b>pengirim</b> ke PC/Router <b>penerima</b>, lalu tekan "Mulai Kirim Semua".'; hint.classList.add('show'); }
+  else hint.classList.remove('show');
+}
+
+function toast(msg, isErr){
+  const wrap = document.getElementById('toastWrap');
+  const t = document.createElement('div'); t.className='toast'+(isErr?' err':''); t.textContent=msg;
+  wrap.appendChild(t);
+  setTimeout(()=>{ t.style.opacity='0'; t.style.transition='opacity .3s ease'; setTimeout(()=>t.remove(),300); }, 2600);
+}
+
+/* ---------- selection & deletion ---------- */
+function selectDevice(id){
+  selectedDeviceId = id; selectedLinkId=null;
+  renderAll();
+  if(id) openSidePanel(getDevice(devices,id)); else closeSidePanel();
+}
+function selectLink(id){
+  selectedLinkId = id; selectedDeviceId=null;
+  closeSidePanel();
+  renderAll();
+}
+function deleteDevice(id){
+  const d = getDevice(devices,id);
+  links = links.filter(l=> l.a.deviceId!==id && l.b.deviceId!==id);
+  devices = devices.filter(x=>x.id!==id);
+  const hadMessages = messages.some(m=>m.fromId===id||m.toId===id);
+  messages = messages.filter(m=>m.fromId!==id && m.toId!==id);
+  selectedDeviceId=null; closeSidePanel();
+  renderAll(); if(hadMessages) renderMessages();
+  if(d) toast(d.name+' dihapus.');
+}
+function deleteLink(id){ links = links.filter(l=>l.id!==id); selectedLinkId=null; renderAll(); toast('Kabel dihapus.'); }
+
+document.addEventListener('keydown', (e)=>{
+  if(e.key==='Escape'){
+    placementType=null; cablingMode=false; cablingFirst=null; envelopeMode=false;
+    document.querySelectorAll('.pal-item').forEach(x=>x.classList.remove('armed'));
+    document.getElementById('toolCable').classList.remove('active');
+    document.getElementById('toolEnvelope').classList.remove('active');
+    svg.classList.remove('placing','cabling','envelope-mode'); updateHint(); renderAll();
+  }
+  if((e.key==='Delete'||e.key==='Backspace') && document.activeElement.tagName!=='INPUT'){
+    if(selectedDeviceId) deleteDevice(selectedDeviceId);
+    else if(selectedLinkId) deleteLink(selectedLinkId);
+  }
+});
+
+/* =========================================================
+   SIDE PANEL — per-device configuration UI
+========================================================= */
+function openSidePanel(d){
+  const panel = document.getElementById('sidePanel');
+  panel.classList.add('open');
+  document.getElementById('spIcon').innerHTML = '<svg viewBox="-14 -14 28 28" style="color:'+TYPE_COLOR[d.type]+';">'+iconInner(d.type)+'</svg>';
+  document.getElementById('spType').textContent = TYPE_LABEL[d.type];
+  const nameInput = document.getElementById('spNameInput');
+  nameInput.value = d.name;
+  nameInput.onchange = ()=>{ d.name = nameInput.value || d.name; renderAll(); openSidePanel(d); };
+  document.getElementById('spDeleteBtn').onclick = ()=> deleteDevice(d.id);
+
+  const body = document.getElementById('spBody');
+  body.innerHTML='';
+  if(d.type==='pc') body.appendChild(buildPcPanel(d));
+  else if(d.type==='router' || d.type==='switch') body.appendChild(buildCliPanel(d));
+  else if(d.type==='hub') body.appendChild(buildHubPanel(d));
+}
+function closeSidePanel(){ document.getElementById('sidePanel').classList.remove('open'); }
+document.getElementById('spClose').addEventListener('click', ()=>{ selectedDeviceId=null; closeSidePanel(); renderAll(); });
+
+function el(html){ const t=document.createElement('div'); t.innerHTML=html.trim(); return t.firstChild; }
+
+function buildPcPanel(d){
+  const wrap = document.createElement('div'); wrap.style.display='flex'; wrap.style.flexDirection='column'; wrap.style.gap='14px';
+  const p = d.ports[0];
+  const ipForm = el(`
+    <div>
+      <label class="field-label">Alamat IP</label>
+      <input type="text" class="field" id="pcIp" placeholder="192.168.1.10" value="${p.ip?p.ip.join('.'):''}">
+      <div style="height:8px;"></div>
+      <label class="field-label">Subnet Mask</label>
+      <input type="text" class="field" id="pcMask" placeholder="255.255.255.0" value="${p.mask?p.mask.join('.'):''}">
+      <div style="height:8px;"></div>
+      <label class="field-label">Default Gateway</label>
+      <input type="text" class="field" id="pcGw" placeholder="192.168.1.1" value="${d.gateway||''}">
+      <div style="height:10px;"></div>
+      <button class="btn primary full" id="pcApply">Terapkan Konfigurasi IP</button>
+    </div>
+  `);
+  wrap.appendChild(ipForm);
+  const portStatus = el(`<div class="hint-box" id="pcPortStatus"></div>`);
+  wrap.appendChild(portStatus);
+  refreshPcPortStatus(d);
+
+  ipForm.querySelector('#pcApply').addEventListener('click', ()=>{
+    const ipVal = ipForm.querySelector('#pcIp').value.trim();
+    const maskVal = ipForm.querySelector('#pcMask').value.trim();
+    const gwVal = ipForm.querySelector('#pcGw').value.trim();
+    if(ipVal){ const ip=parseIP(ipVal); if(!ip){ toast('Format Alamat IP tidak valid.', true); return; } p.ip=ip; } else p.ip=null;
+    if(maskVal){ const m=parseIP(maskVal); if(!m){ toast('Format Subnet Mask tidak valid.', true); return; } p.mask=m; } else p.mask=null;
+    d.gateway = gwVal || null;
+    toast('Konfigurasi IP '+d.name+' diperbarui.');
+    renderAll(); refreshPcPortStatus(d);
+  });
+
+  const termWrap = el(`
+    <div style="display:flex; flex-direction:column; gap:6px; flex:1; min-height:260px;">
+      <label class="field-label">Command Prompt</label>
+      <div class="terminal" id="pcTerminal">
+        <div class="term-output" id="pcTermOut"></div>
+        <div class="term-input-row">
+          <span class="term-prompt">C:\\&gt;</span>
+          <input type="text" class="term-input" id="pcTermIn" placeholder="ipconfig / ping [ip]" autocomplete="off">
+        </div>
+      </div>
+    </div>
+  `);
+  wrap.appendChild(termWrap);
+  const out = termWrap.querySelector('#pcTermOut');
+  d.termLines.forEach(l=> appendTermLine(out, l.text, l.cls));
+  const input = termWrap.querySelector('#pcTermIn');
+  input.addEventListener('keydown', (e)=>{
+    if(e.key!=='Enter') return;
+    const val = input.value; input.value='';
+    appendTermLine(out, 'C:\\> '+val, 'cmd'); d.termLines.push({text:'C:\\> '+val, cls:'cmd'});
+    const res = executePcCommand(d, devices, links, val);
+    const failed = res.pingResult && !res.pingResult.success;
+    res.lines.forEach(l=>{ const cls = failed? 'err' : ''; appendTermLine(out,l,cls); d.termLines.push({text:l, cls}); });
+    if(res.pingResult){ animatePing(res.pingResult); }
+    renderAll();
+  });
+  return wrap;
+}
+function refreshPcPortStatus(d){
+  const box = document.getElementById('pcPortStatus'); if(!box) return;
+  const p = d.ports[0]; const partner = linkPartner(links, d.id, p.id);
+  if(!partner){ box.innerHTML = '🔌 Belum terhubung ke perangkat manapun. Gunakan mode Kabel untuk menyambungkannya.'; return; }
+  const pd = getDevice(devices, partner.deviceId);
+  box.innerHTML = '🔌 Terhubung ke <b>'+pd.name+'</b>.';
+}
+
+function buildHubPanel(d){
+  const wrap = document.createElement('div'); wrap.style.display='flex'; wrap.style.flexDirection='column'; wrap.style.gap='12px';
+  wrap.appendChild(el(`<div class="hint-box">Hub tidak dapat dikonfigurasi. Ia meneruskan sinyal listrik ke <b>semua port</b> yang terhubung tanpa mempedulikan alamat MAC, IP, atau VLAN — mirip cara kerja topologi Bus.</div>`));
+  const list = el(`<div class="port-list"></div>`);
+  d.ports.forEach(p=>{
+    const partner = linkPartner(links, d.id, p.id);
+    const up = !!partner;
+    const detail = partner ? ('\u2192 '+getDevice(devices,partner.deviceId).name) : 'tidak terhubung';
+    list.appendChild(el(`<div class="port-row"><span class="port-dot ${up?'up':'down'}"></span><span class="port-name">${shortPortName(p.name)}</span><span class="port-detail">${detail}</span></div>`));
+  });
+  wrap.appendChild(list);
+  return wrap;
+}
+
+function buildCliPanel(d){
+  const wrap = document.createElement('div'); wrap.style.display='flex'; wrap.style.flexDirection='column'; wrap.style.gap='12px'; wrap.style.height='100%';
+  const portList = el(`<div class="port-list" id="cliPortList"></div>`);
+  wrap.appendChild(portList);
+  refreshCliPortList(d);
+
+  const termWrap = el(`
+    <div style="display:flex; flex-direction:column; gap:6px; flex:1; min-height:300px;">
+      <label class="field-label">Terminal CLI</label>
+      <div class="terminal" id="cliTerminal">
+        <div class="term-output" id="cliTermOut"></div>
+        <div class="term-input-row">
+          <span class="term-prompt" id="cliPrompt">${prompt(d)}</span>
+          <input type="text" class="term-input" id="cliTermIn" autocomplete="off">
+        </div>
+      </div>
+    </div>
+  `);
+  wrap.appendChild(termWrap);
+  const out = termWrap.querySelector('#cliTermOut');
+  d.termLines.forEach(l=> appendTermLine(out, l.text, l.cls));
+  const input = termWrap.querySelector('#cliTermIn');
+  const promptEl = termWrap.querySelector('#cliPrompt');
+  const history=[]; let histIdx=-1;
+  input.addEventListener('keydown', (e)=>{
+    if(e.key==='ArrowUp'){ if(history.length){ histIdx=Math.max(0,histIdx-1); input.value=history[histIdx]||''; } e.preventDefault(); return; }
+    if(e.key==='ArrowDown'){ if(history.length){ histIdx=Math.min(history.length,histIdx+1); input.value=history[histIdx]||''; } e.preventDefault(); return; }
+    if(e.key!=='Enter') return;
+    const val = input.value; input.value=''; history.push(val); histIdx=history.length;
+    const lineText = prompt(d)+' '+val;
+    appendTermLine(out, lineText, 'cmd'); d.termLines.push({text:lineText, cls:'cmd'});
+    const res = execCommand(d, val);
+    const isShowCmd = /^\s*(show|sh)\b/i.test(val);
+    res.lines.forEach(l=>{ const cls = (l.startsWith('%')&&!l.includes('LINK-3-UPDOWN')) ? 'err' : (isShowCmd?'tbl':''); appendTermLine(out,l,cls); d.termLines.push({text:l, cls}); });
+    promptEl.textContent = prompt(d);
+    renderAll(); refreshCliPortList(d);
+  });
+  return wrap;
+}
+function refreshCliPortList(d){
+  const box = document.getElementById('cliPortList'); if(!box) return;
+  box.innerHTML='';
+  d.ports.forEach(p=>{
+    const partner = linkPartner(links, d.id, p.id);
+    const up = partner && isPortUp(devices, links, d.id, p.id);
+    let detail;
+    if(!partner) detail='tidak terhubung';
+    else if(d.type==='router') detail = (p.ip?p.ip.join('.')+'/'+maskLen(p.mask):'IP belum diatur')+(p.shutdown?' (shutdown)':'');
+    else detail = 'VLAN '+p.vlan+' ('+p.mode+') \u2192 '+getDevice(devices,partner.deviceId).name;
+    box.appendChild(el(`<div class="port-row"><span class="port-dot ${up?'up':'down'}"></span><span class="port-name">${shortPortName(p.name)}</span><span class="port-detail">${detail}</span></div>`));
+  });
+}
+function appendTermLine(container, text, cls){
+  const div = document.createElement('div');
+  div.className = 'term-line'+(cls?(' '+cls):'');
+  div.textContent = text;
+  container.appendChild(div);
+  container.scrollTop = container.scrollHeight;
+}
+
+/* =========================================================
+   PACKET ANIMATION
+========================================================= */
+function animatePing(result){
+  const path = result.path;
+  if(!path || path.length<2) return;
+  let i=0;
+  function step(){
+    if(i>=path.length-1) return;
+    const from = getDevice(devices, path[i].id), to = getDevice(devices, path[i+1].id);
+    if(!from||!to) return;
+    const dot = document.createElementNS(NS,'circle');
+    dot.setAttribute('cx',from.x); dot.setAttribute('cy',from.y); dot.setAttribute('r','7');
+    const isLastLeg = i===path.length-2;
+    const color = (isLastLeg && !result.success) ? '#fb7185' : '#2dd4bf';
+    dot.setAttribute('fill', color); dot.setAttribute('class','packet-dot');
+    animLayer.appendChild(dot);
+    requestAnimationFrame(()=> requestAnimationFrame(()=>{ dot.setAttribute('cx',to.x); dot.setAttribute('cy',to.y); }));
+    setTimeout(()=>{ dot.remove(); i++; if(i<path.length-1) step(); }, 560);
+  }
+  step();
+}
+
+/* =========================================================
+   HELP DRAWER
+========================================================= */
+const drawer = document.getElementById('drawer');
+function openDrawer(){ drawer.classList.add('open'); }
+function closeDrawer(){ drawer.classList.remove('open'); }
+document.getElementById('btnHelp').addEventListener('click', openDrawer);
+document.getElementById('helpFab').addEventListener('click', openDrawer);
+document.getElementById('drawerClose').addEventListener('click', closeDrawer);
+document.querySelectorAll('.drawer-tab').forEach(tab=>{
+  tab.addEventListener('click', ()=>{
+    document.querySelectorAll('.drawer-tab').forEach(t=>t.classList.remove('active'));
+    document.querySelectorAll('.drawer-pane').forEach(p=>p.classList.remove('active'));
+    tab.classList.add('active');
+    document.getElementById('pane-'+tab.dataset.pane).classList.add('active');
+  });
+});
+
+/* =========================================================
+   INIT
+========================================================= */
+renderAll();
+updateHint();
+
+})();
+</script>
+</body>
+</html>
